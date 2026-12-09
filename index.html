@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subscription Finder</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sober money tool, newspaper-graphics-desk plain: the finding first, then what to do.
+   IDEA: the annual "where your money renews" ledger page of a weekly paper.
+   PICTURE: ranked bar ledger of yearly cost per subscription, beside the headline total.
+   COLOUR and TYPE: white, ink #121212, red #e3120b tab and alarms, slate #2e6f8e, pale panels #e3ecf0; Source Serif 4 + Inter.
+   LAYOUT: red tab, finding headline full width, total + bars, action bar, ledger table, statement panel, security notes. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--mute:light-dark(#5b6670,#9fb0bb);--red:#e3120b;--slate:light-dark(#2e6f8e,#7fb6d1);--panel:light-dark(#e3ecf0,#18252c);--rule:light-dark(#cfd8dd,#2a3a43);--amber:light-dark(#a35f00,#f0b45a);--green:light-dark(#2f7a3d,#7fcf8d);--field:light-dark(#fff,#0c1418)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:6px 12px}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:14px 0 8px}
+h1{font-size:clamp(32px,4.6vw,52px)}h2{font-size:clamp(24px,2.6vw,32px)}
+.lede{color:var(--mute);max-width:68ch;margin:0}
+.hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:clamp(20px,4vw,56px);margin-top:22px;border-top:2px solid var(--ink);padding-top:20px}
+.big{font-family:"Source Serif 4",Georgia,serif;font-size:clamp(44px,7vw,84px);line-height:1;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
+.stat{border-top:1px solid var(--rule);padding-top:8px}.stat b{display:block;font-size:22px}.stat span{color:var(--mute);font-size:13px}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:14px;cursor:pointer;background:none;border:0;color:inherit;text-align:left;padding:2px 0;font-family:inherit}
+.bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .tr{height:16px;background:var(--panel);position:relative}.bar .fl{position:absolute;inset:0 auto 0 0;background:var(--slate)}
+.bar.hot .fl{background:var(--red)}.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{background:var(--panel);padding:22px;color:var(--mute)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel)}
+button,.btn{font:500 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,.bar:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+select,input{font:16px Inter,system-ui,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--rule);background:var(--field);color:var(--ink)}
+.prog{flex:1 1 260px;font-size:14px;color:var(--mute)}.prog .pb{height:4px;background:var(--rule);margin-top:6px}.prog .pb i{display:block;height:100%;background:var(--red);width:0;transition:width .3s}
+.msg{padding:10px 14px;margin-top:12px;border-left:4px solid var(--slate);background:var(--panel);font-size:15px}.msg.err{border-color:var(--red)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.filters input{flex:1 1 200px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 8px 6px}
+td{border-bottom:1px solid var(--rule);padding:10px 8px;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.ended td{color:var(--mute)}
+.svc{font-weight:600}.sub{font-size:13px;color:var(--mute)}
+.flag{display:inline-block;font-size:12px;font-weight:600;padding:2px 7px;margin:0 4px 4px 0;border:1px solid currentColor;white-space:nowrap}
+.f-red{color:var(--red)}.f-amb{color:var(--amber)}.f-sl{color:var(--slate)}.f-gr{color:var(--green)}
+td select{min-height:38px;font-size:15px}
+.link{color:var(--slate)}
+.rowbtn{min-height:38px;padding:0 10px;font-size:14px;border-color:var(--rule)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px)}
+.drop{display:block;cursor:pointer;border:2px dashed var(--rule);padding:26px;text-align:center;background:var(--bg)}
+.drop.on{border-color:var(--slate);background:var(--panel)}
+.cands{margin-top:14px}
+.notes{columns:2 320px;column-gap:40px}.notes p{break-inside:avoid;margin:0 0 14px}.notes b{display:block}
+dialog{border:0;padding:0;max-width:min(560px,94vw);width:100%;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,20,25,.55)}
+.form{padding:22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.form label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}.form .w{grid-column:1/-1}
+.form .row{grid-column:1/-1;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.hist{grid-column:1/-1;font-size:13px;color:var(--mute);max-height:140px;overflow:auto;border-top:1px solid var(--rule);padding-top:8px}
+.small{font-size:13px;color:var(--mute)}
+pre,.scroll{overflow-x:auto}
+@media(max-width:820px){.hero,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td.n{text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,8em) minmax(0,1fr) 5.5em}.form{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.prog .pb i{transition:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="band"><div class="wrap">
+  <span class="tab">Subscription Finder</span>
+  <h1 id="headline">What renews on your cards, found in your Gmail</h1>
+  <p class="lede" id="lede">Scan Gmail for receipts, renewal notices and failed payments, then add a bank or card statement to catch charges that never send an email.</p>
+  <div class="hero">
+    <div>
+      <div class="small">Estimated yearly cost, active subscriptions</div>
+      <div class="big" id="total">$0</div>
+      <div class="stats">
+        <div class="stat"><b id="sMonthly">$0</b><span>per month, averaged</span></div>
+        <div class="stat"><b id="sCount">0</b><span>active</span></div>
+        <div class="stat"><b id="sFlags">0</b><span>need a look</span></div>
+        <div class="stat"><b id="sSave">$0</b><span>saved a year if you cancel those marked</span></div>
+      </div>
+      <p class="small" id="lastScan">Not scanned yet.</p>
+    </div>
+    <div><div class="small" style="margin-bottom:8px">Yearly cost by subscription (red = flagged)</div><div class="bars" id="bars"></div></div>
+  </div>
+</div></header>
+
+<section class="band actions" aria-label="Actions"><div class="wrap" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:100%">
+  <button class="pri" id="scanBtn">Scan Gmail</button>
+  <label class="small" style="display:flex;align-items:center;gap:6px">Look back
+    <select id="months"><option value="6">6 months</option><option value="13" selected>13 months</option><option value="24">24 months</option></select></label>
+  <button id="addBtn">Add manually</button>
+  <button id="copyBtn">Copy as CSV</button>
+  <button id="installBtn" hidden>Install as app</button>
+  <div class="prog" id="prog" hidden><span id="progTxt"></span><div class="pb"><i id="progBar"></i></div></div>
+  <button id="stopBtn" hidden>Stop</button>
+</div></section>
+
+<main class="band"><div class="wrap">
+  <div id="msgs"></div>
+  <h2>Your subscriptions</h2>
+  <div class="filters">
+    <input id="q" type="search" placeholder="Search name, category, billed through" aria-label="Search">
+    <select id="fStatus" aria-label="Status filter"><option value="">All statuses</option><option>Review</option><option>Keep</option><option>Cancel</option><option>Ended</option></select>
+    <select id="fFlag" aria-label="Flag filter"><option value="">All</option><option value="flag">Flagged only</option></select>
+    <select id="sort" aria-label="Sort"><option value="annual">Sort: yearly cost</option><option value="next">Sort: next renewal</option><option value="name">Sort: name</option></select>
+  </div>
+  <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>Subscription</th><th>Category</th><th>Billed through</th><th class="n">Charge</th><th class="n">Per year</th><th>Next renewal</th><th>Flags</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="empty" id="emptyRows" hidden>Nothing here yet. Press <b>Scan Gmail</b>, drop in a statement below, or add one manually.</div>
+</div></main>
+
+<section class="band" style="background:var(--panel)"><div class="wrap grid2">
+  <div>
+    <h2>Add a bank or card statement</h2>
+    <p>Charges that never email you (direct debits, older services, some app stores) only show up here. Export transactions as <b>CSV</b> from your bank or card website, usually under Activity → Download. Two or three months is enough; a full year also catches annual renewals.</p>
+    <p class="small">The file is read inside this page only. Raw transactions are never uploaded or saved. Only the merchant name (with digits stripped), amount, how often it repeats and dates are kept, and only for rows you add.</p>
+  </div>
+  <div>
+    <label class="drop" id="drop" for="file"><b>Drop a CSV here</b><br><span class="small">or click to choose a file</span></label>
+    <input type="file" id="file" accept=".csv,text/csv" hidden>
+    <div id="stmtMsg"></div>
+    <div class="cands" id="cands"></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>How your data is handled</h2>
+  <div class="notes">
+    <p><b>Gmail access is read-only.</b>The page may call only two Gmail tools: search and read a message. It cannot send, delete, label or forward mail. Calls run with your own Gmail connection; the page never sees your password or tokens.</p>
+    <p><b>Email text goes to Claude to be read.</b>Matching emails are trimmed (links removed) and sent to Claude to pull out the name, price and dates. Only those fields are saved, not the emails.</p>
+    <p><b>Statements stay in your browser.</b>CSV files are parsed here. Nothing from a statement leaves the page unless you add a row, and then only the cleaned merchant name and amounts.</p>
+    <p><b>Your list is private to you.</b>It is saved in your own private area of this app's storage, which other viewers cannot read. If you share the link, each person sees their own Gmail and their own list.</p>
+    <p><b>What it can't protect against.</b>Anyone signed in to your Claude account, or anyone you make an editor of this app, could change it. Keep it private and don't add editors.</p>
+    <p><b>Never needed.</b>This app never asks for card numbers, bank logins or passwords. If something asks you for those, it isn't this app.</p>
+  </div>
+  <p class="small" id="storeNote"></p>
+</div></section>
+
+<dialog id="dlg"><form class="form" id="frm" method="dialog">
+  <h2 class="w" id="dlgTitle" style="margin:0">Edit subscription</h2>
+  <label class="w">Name<input name="name" required maxlength="80"></label>
+  <label>Amount per charge ($)<input name="amount" type="number" step="0.01" min="0" inputmode="decimal"></label>
+  <label>How often<select name="cadence"><option value="monthly">Monthly</option><option value="yearly">Yearly</option><option value="quarterly">Quarterly</option><option value="weekly">Weekly</option><option value="unknown">Unknown</option></select></label>
+  <label>Next renewal<input name="next" type="date"></label>
+  <label>Category<select name="category"></select></label>
+  <label>Billed through<input name="via" maxlength="40"></label>
+  <label>Status<select name="status"><option>Review</option><option>Keep</option><option>Cancel</option><option>Ended</option></select></label>
+  <label>Price after intro ($)<input name="futurePrice" type="number" step="0.01" min="0"></label>
+  <label>Price change date<input name="futureDate" type="date"></label>
+  <label class="w">Notes<input name="note" maxlength="200"></label>
+  <div class="hist" id="hist"></div>
+  <div class="row"><button type="button" id="delBtn">Delete</button><span style="display:flex;gap:10px"><button type="button" id="cancelDlg">Cancel</button><button class="pri" type="submit">Save</button></span></div>
+</form></dialog>
+
+<script>
+{
+const CATS=["Streaming & TV","Sports","Software & cloud","Apps","Gaming & VR","Credit & finance","Memberships","News & media","Health & fitness","Food & delivery","Phone & internet","Other"];
+const MULT={weekly:52,monthly:12,quarterly:4,yearly:1,seasonal:1,unknown:0};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>n==null||isNaN(n)?'—':'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const money0=n=>'$'+Math.round(n||0).toLocaleString('en-US');
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const parseD=s=>{if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmtD=s=>{const d=parseD(s);return d?d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—'};
+const daysTo=s=>{const d=parseD(s);if(!d)return null;return Math.round((d-parseD(today()))/864e5)};
+const addCad=(s,c)=>{const d=parseD(s);if(!d)return null;const n=new Date(d);if(c==='monthly')n.setMonth(n.getMonth()+1);else if(c==='quarterly')n.setMonth(n.getMonth()+3);else if(c==='yearly'||c==='seasonal')n.setFullYear(n.getFullYear()+1);else if(c==='weekly')n.setDate(n.getDate()+7);else return null;return `${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`};
+const rollNext=(s,c)=>{let n=s,i=0;while(n&&daysTo(n)<0&&i++<60)n=addCad(n,c);return n};
+const key=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const STOP=new Set(['google','play','com','www','inc','llc','ltd','the','subscription','membership','payment','monthly','annual','plan','premium','plus','pro','store','app','apps','and','for','online','recurring','purchase','debit','card','bill','autopay']);
+const toks=s=>key(s).split(' ').filter(t=>t.length>=3&&!STOP.has(t));
+const safeUrl=u=>typeof u==='string'&&/^https:\/\//i.test(u)?u:null;
+const uid=()=>Math.random().toString(36).slice(2,10);
+
+let state={subs:[],processed:[],lastScan:null,months:13};
+let desk=null,db=null,docRef=null,mcp=null,sample=null,saving=Promise.resolve(),stopFlag=false;
+
+function annual(s){if(s.status==='Ended')return 0;const m=MULT[s.cadence]||0;return (Number(s.amount)||0)*m}
+function flags(s){
+  const f=[];if(s.status==='Ended')return f;
+  const d=daysTo(s.next);
+  if(s.failed)f.push(['Payment failed','f-red']);
+  if(s.futurePrice&&Number(s.futurePrice)>Number(s.amount||0)*1.02)f.push([`Price rises to ${money(s.futurePrice)}${s.futureDate?' '+fmtD(s.futureDate):''}`,'f-red']);
+  if(s.priceUp)f.push(['Price went up','f-red']);
+  if(d!=null&&d>=0&&d<=30&&(s.cadence==='yearly'||s.cadence==='seasonal'))f.push([`Yearly renewal in ${d} days`,'f-red']);
+  else if(d!=null&&d>=0&&d<=7)f.push([d===0?'Renews today':d===1?'Renews tomorrow':`Renews in ${d} days`,'f-amb']);
+  if(s.trial)f.push(['Free trial converting','f-red']);
+  if(annual(s)>=200)f.push(['Over $200/yr','f-amb']);
+  if(s.amount==null||s.amount===''||s.cadence==='unknown')f.push(['Cost unknown','f-amb']);
+  if((s.source||[]).length===1&&s.source[0]==='statement')f.push(['Only on statement','f-sl']);
+  const dupe=state.subs.filter(o=>o!==s&&o.status!=='Ended'&&o.category===s.category&&['Streaming & TV','Credit & finance','Sports'].includes(s.category));
+  if(dupe.length)f.push(['Overlaps '+dupe.map(o=>o.name).slice(0,2).join(', '),'f-sl']);
+  if(s.via&&!/direct/i.test(s.via)&&key(s.via)!==key(s.name))f.push([`Cancel in ${s.via}`,'f-sl']);
+  return f}
+
+function render(){
+  const active=state.subs.filter(s=>s.status!=='Ended');
+  const tot=active.reduce((a,s)=>a+annual(s),0);
+  const flagged=active.filter(s=>flags(s).some(x=>x[1]==='f-red'||x[1]==='f-amb'));
+  $('#total').textContent=money0(tot);$('#sMonthly').textContent=money0(tot/12);$('#sCount').textContent=active.length;$('#sFlags').textContent=flagged.length;$('#sSave').textContent=money0(active.filter(s=>s.status==='Cancel').reduce((a,s)=>a+annual(s),0));
+  $('#headline').textContent=active.length?`${money0(tot)} a year renews automatically across ${active.length} subscription${active.length>1?'s':''}`:'What renews on your cards, found in your Gmail';
+  $('#lede').textContent=active.length?(flagged.length?`${flagged.length} need a look: price rises, failed payments, renewals coming up or unknown costs. Set each one to Keep or Cancel as you go.`:'Nothing urgent. Set each one to Keep or Cancel as you go.'):'Scan Gmail for receipts, renewal notices and failed payments, then add a bank or card statement to catch charges that never send an email.';
+  $('#lastScan').textContent=state.lastScan?`Gmail last scanned ${new Date(state.lastScan).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})}, ${state.months} months back.`:'Gmail not scanned yet.';
+  const ranked=[...active].sort((a,b)=>annual(b)-annual(a)).slice(0,10),mx=Math.max(1,...ranked.map(annual));
+  $('#bars').innerHTML=ranked.length?ranked.map(s=>{const hot=flags(s).some(x=>x[1]==='f-red');return `<button class="bar${hot?' hot':''}" data-id="${esc(s.id)}"><span class="nm">${esc(s.name)}</span><span class="tr"><span class="fl" style="width:${(annual(s)/mx*100).toFixed(1)}%"></span></span><span class="v">${annual(s)?money0(annual(s)):'unknown'}</span></button>`}).join(''):'<div class="empty">Your subscriptions will be ranked here by what they cost per year.</div>';
+  const q=key($('#q').value),fs=$('#fStatus').value,ff=$('#fFlag').value,so=$('#sort').value;
+  let list=state.subs.filter(s=>(!q||key([s.name,s.category,s.via,s.note].join(' ')).includes(q))&&(!fs||s.status===fs)&&(!ff||flags(s).length));
+  list.sort((a,b)=>so==='name'?a.name.localeCompare(b.name):so==='next'?((parseD(a.next)||9e15)-(parseD(b.next)||9e15)):(a.status==='Ended')-(b.status==='Ended')||annual(b)-annual(a));
+  $('#rows').innerHTML=list.map(s=>{const u=safeUrl(s.manageUrl);return `<tr class="${s.status==='Ended'?'ended':''}">
+   <td><div class="svc">${esc(s.name)}</div>${s.note?`<div class="sub">${esc(s.note)}</div>`:''}${u?`<a class="link sub" href="${esc(u)}" target="_blank" rel="noopener">Manage or cancel</a>`:''}</td>
+   <td>${esc(s.category)}</td><td>${esc(s.via||'Direct')}</td>
+   <td class="n">${money(s.amount==null||s.amount===''?null:Number(s.amount))}<div class="sub">${esc(s.cadence)}</div></td>
+   <td class="n">${annual(s)?money(annual(s)):'—'}</td><td>${fmtD(s.next)}</td>
+   <td>${flags(s).map(([t,c])=>`<span class="flag ${c}">${esc(t)}</span>`).join('')}</td>
+   <td><select data-st="${esc(s.id)}" aria-label="Status for ${esc(s.name)}">${['Review','Keep','Cancel','Ended'].map(o=>`<option${o===s.status?' selected':''}>${o}</option>`).join('')}</select></td>
+   <td><button class="rowbtn" data-ed="${esc(s.id)}">Edit</button></td></tr>`}).join('');
+  badge();
+  $('#emptyRows').hidden=state.subs.length>0;$('#tbl').hidden=state.subs.length===0;
+}
+
+function msg(t,err,where='#msgs'){const d=document.createElement('div');d.className='msg'+(err?' err':'');d.textContent=t;$(where).prepend(d);setTimeout(()=>d.remove(),err?20000:9000)}
+function save(){render();if(!docRef)return;const body=JSON.parse(JSON.stringify(state));saving=saving.then(()=>docRef.set(body)).catch(e=>msg('Could not save: '+(e.message||e.code),true))}
+function prog(on,t,p){$('#prog').hidden=!on;$('#stopBtn').hidden=!on;if(t!=null)$('#progTxt').textContent=t;if(p!=null)$('#progBar').style.width=Math.round(p*100)+'%'}
+
+/* ---------- Gmail scan ---------- */
+const SENDERS='googleplay-noreply@google.com OR noreply-purchases@youtube.com OR microsoft-noreply@microsoft.com OR do_not_reply@email.meta.com OR no_reply@email.apple.com OR digital-no-reply@amazon.com OR service@paypal.com OR billing OR invoice OR receipts';
+const queries=m=>[
+ `newer_than:${m}m from:(${SENDERS})`,
+ `newer_than:${m}m ("auto-renew" OR "automatically renew" OR "will renew" OR "has renewed" OR "been renewed" OR renewal OR recurring OR subscription OR membership OR "free trial" OR "trial ends") (charged OR receipt OR payment OR billed OR declined OR total) -subject:(shipped OR delivered OR "on the way" OR "out for delivery" OR "order confirmed")`,
+ `newer_than:${m}m ("payment declined" OR "card was declined" OR "problem charging" OR "billing error" OR "unable to process" OR "update your payment" OR "couldn't process")`];
+const asObj=p=>{if(p&&typeof p==='object'&&!Array.isArray(p))return p;if(typeof p==='string'){try{return JSON.parse(p)}catch{return{}}}return{}};
+async function gmail(tool,input){const r=await mcp.callTool('Gmail',tool,input);return asObj(r.payload)}
+function mcpErr(e){const c=e&&e.code;return c==='needs_reauth'?'Gmail needs you to sign in again: reconnect it in claude.ai Settings → Connectors, then scan again.':c==='server_not_connected'?'Gmail is not connected. Add the Gmail connector in claude.ai Settings → Connectors.':c==='not_in_manifest'||c==='approval_required'?'Gmail access for this app was not allowed. Press Scan Gmail again and choose Allow.':c==='selection_required'?'You have more than one Gmail connector. Choose one when Claude asks, then scan again.':c==='blocked_by_policy'?'Your organization blocks this Gmail tool.':'Gmail could not be reached ('+(c||'error')+'). Try again in a minute.'}
+const clean=t=>String(t||'').replace(/https?:\/\/\S+/g,'').replace(/\|/g,' ').replace(/[ \t ͏‌]+/g,' ').replace(/\n\s*\n+/g,'\n').trim().slice(0,2800);
+
+async function scan(){
+  if(!mcp){msg('Gmail is not available in this view. Open the app on claude.ai while signed in.',true);return}
+  if(!sample){msg('Reading emails needs Claude access for this app, which is not available in this view.',true);return}
+  stopFlag=false;$('#scanBtn').disabled=true;const m=Number($('#months').value);
+  if(m!==state.months){state.processed=[];state.months=m}
+  try{
+    prog(true,'Searching Gmail…',.02);
+    const seen=new Map();
+    for(const [qi,q] of queries(m).entries()){let tok,pages=0;
+      do{const r=await gmail('search_threads',{query:q,pageSize:50,view:'THREAD_VIEW_SUMMARY',...(tok?{pageToken:tok}:{})});
+        for(const t of r.threads||[]){const mm=(t.messages||[])[0];if(mm&&!seen.has(t.id))seen.set(t.id,{tid:t.id,mid:mm.id,from:mm.sender||'',subject:mm.subject||'',snippet:mm.snippet||''})}
+        tok=r.nextPageToken;pages++;prog(true,`Searching Gmail… ${seen.size} candidate emails`,.02+.08*(qi+pages/3)/3)}while(tok&&pages<3&&!stopFlag&&seen.size<400)}
+    const fresh=[...seen.values()].filter(x=>!state.processed.includes(x.tid));
+    if(!fresh.length){prog(false);msg(seen.size?'No new emails since your last scan.':'No billing emails found in that period.');state.lastScan=Date.now();save();return}
+    /* triage */
+    const keep=[];
+    for(let i=0;i<fresh.length&&!stopFlag;i+=40){const b=fresh.slice(i,i+40);
+      prog(true,`Sorting ${fresh.length} emails: ${i}/${fresh.length}`,.1+.25*i/fresh.length);
+      const list=b.map((x,j)=>({i:j,from:x.from,subject:x.subject,snippet:clean(x.snippet).slice(0,200)}));
+      const out=await sample.json(`You sort email for a subscription tracker. Return ONLY a JSON array of the "i" numbers for emails about a RECURRING paid subscription or membership billed to the reader: a renewal or recurring-charge receipt, a notice that one will renew or its price will change, a failed or declined subscription payment, a free trial that will convert to paid, or a subscription cancelled/ending. EXCLUDE marketing and offers, one-time orders and shipping, newsletters, credit-report teasers, account security, and "renew now" promotions for a membership that is not auto-renewing.\n\nEmails:\n${JSON.stringify(list)}`,{modelTier:'quick'});
+      (Array.isArray(out)?out:[]).forEach(n=>{if(b[n])keep.push(b[n])});
+    }
+    /* extract */
+    const recs=[];
+    for(let i=0;i<keep.length&&!stopFlag;i+=4){const b=keep.slice(i,i+4);
+      prog(true,`Reading ${keep.length} billing emails: ${i}/${keep.length}`,.35+.6*i/keep.length);
+      const full=await Promise.all(b.map(x=>gmail('get_message',{messageId:x.mid,messageFormat:'PLAIN_TEXT'}).catch(()=>null)));
+      const docs=full.map((f,j)=>f&&{n:j,from:f.sender||b[j].from,date:(f.date||'').slice(0,10),subject:f.subject||b[j].subject,body:clean(f.plaintextBody||f.snippet)}).filter(Boolean);
+      if(!docs.length)continue;
+      const out=await sample.json(`Extract subscription billing facts from each email. Today is ${today()}. Return ONLY a JSON array, one object per email, keys:
+{"n":number,"relevant":boolean,"service":"short product name people know, e.g. 'YouTube TV 4K Plus', 'Microsoft 365 Family', 'Meta Horizon+'","billedVia":"the store or platform that charges, e.g. 'Google Play','YouTube','Apple','PayPal','Amazon', or 'Direct'","category":one of ${JSON.stringify(CATS)},"event":"charged|renewal_notice|payment_failed|trial_started|cancelled|ended|price_change|other","amount":number total per charge including tax if shown else null,"cadence":"weekly|monthly|quarterly|yearly|unknown","eventDate":"YYYY-MM-DD","nextRenewal":"YYYY-MM-DD or null","futurePrice":number or null,"futureDate":"YYYY-MM-DD or null","manageUrl":null,"note":"under 12 words, only if useful"}
+Rules: if a season or annual plan is paid in installments, give the full plan total as amount and cadence "yearly". Use the email date for eventDate. relevant=false for anything not about a recurring paid subscription. Never invent numbers.\n\nEmails:\n${JSON.stringify(docs)}`);
+      (Array.isArray(out)?out:[]).forEach(r=>{const d=docs.find(x=>x.n===r.n);if(r&&r.relevant&&r.service&&d){r.mid=b[r.n].mid;recs.push(r)}});
+      b.forEach(x=>state.processed.push(x.tid));
+    }
+    fresh.filter(x=>!keep.includes(x)).forEach(x=>state.processed.push(x.tid));
+    const n=merge(recs,'gmail');
+    state.lastScan=Date.now();save();prog(false);
+    msg(stopFlag?`Stopped. Kept what was read so far: ${n} subscriptions updated.`:`Scan done: ${recs.length} billing emails read, ${n} subscriptions added or updated.`);
+  }catch(e){prog(false);
+    if(e&&e.code==='rate_limited'||e&&e.code==='resource_exhausted')msg('Claude is busy right now. Wait a minute and scan again; finished emails are kept.',true);
+    else if(e&&(e.server||['needs_reauth','server_not_connected','not_in_manifest','approval_required','selection_required','blocked_by_policy','server_unavailable','tool_error','upstream_error'].includes(e.code)))msg(mcpErr(e),true);
+    else if(e&&e.code==='not_granted')msg('Claude access for this app was declined. Press Scan Gmail again and choose Allow.',true);
+    else msg('Scan stopped: '+(e&&e.message||e),true);save()}
+  finally{$('#scanBtn').disabled=false}
+}
+
+function findMatch(name,amt){const k=key(name),t=toks(name);const near=s=>amt==null||s.amount==null||Math.abs(Number(s.amount)-amt)<=Math.max(2,amt*.3);return state.subs.find(s=>key(s.name)===k&&near(s))||state.subs.find(s=>{const o=toks(s.name);return near(s)&&t.length&&o.length&&t.filter(x=>o.includes(x)).length>=Math.min(2,t.length,o.length)})}
+function merge(recs,src){const touched=new Set();
+  recs.sort((a,b)=>String(a.eventDate).localeCompare(String(b.eventDate)));
+  for(const r of recs){let s=findMatch(r.service);
+    if(!s){s={id:uid(),name:String(r.service).slice(0,80),category:CATS.includes(r.category)?r.category:'Other',via:r.billedVia||'Direct',amount:null,cadence:'unknown',next:null,status:'Review',source:[],history:[]};state.subs.push(s)}
+    if(!s.source.includes(src))s.source.push(src);
+    if(s.history.some(h=>h.id&&h.id===r.mid))continue;
+    s.history.push({d:r.eventDate,e:r.event,a:typeof r.amount==='number'?r.amount:null,id:r.mid||null});
+    const amt=typeof r.amount==='number'&&r.amount>0?r.amount:null;
+    if(r.cadence&&r.cadence!=='unknown'&&!s.locked)s.cadence=r.cadence;
+    if(amt&&!s.locked&&(r.event==='charged'||r.event==='renewal_notice'||s.amount==null)){
+      const prev=s.history.filter(h=>h.e==='charged'&&h.a).slice(-2);
+      if(r.event==='charged'&&prev.length===2&&prev[1].a>prev[0].a*1.02)s.priceUp=true;
+      s.amount=amt}
+    if(r.event==='charged'){s.failed=false;s.lastCharge=r.eventDate;if(s.status==='Ended'&&!s.locked)s.status='Review'}
+    if(r.event==='payment_failed')s.failed=true;
+    if(r.event==='trial_started')s.trial=true;
+    if(r.event==='cancelled'||r.event==='ended'){if(!s.locked)s.status='Ended';s.failed=false}
+    if(r.nextRenewal&&!s.locked)s.next=r.nextRenewal;
+    else if(r.event==='charged'&&!s.locked){const n=addCad(r.eventDate,s.cadence);if(n)s.next=n}
+    if(r.futurePrice){s.futurePrice=r.futurePrice;s.futureDate=r.futureDate||null}
+    if(r.note&&!s.note)s.note=String(r.note).slice(0,120);
+    if(!s.manageUrl&&safeUrl(r.manageUrl))s.manageUrl=r.manageUrl;
+    if(s.history.length>24)s.history=s.history.slice(-24);
+    touched.add(s.id)}
+  state.subs.forEach(s=>{if(s.next&&s.status!=='Ended')s.next=rollNext(s.next,s.cadence)||s.next});
+  return touched.size}
+
+/* ---------- Statement CSV (local only) ---------- */
+function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+function toDate(s){s=String(s).trim();let m;
+  if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${pad(m[1])}-${pad(m[2])}`}
+  const d=new Date(s);return isNaN(d)?null:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+const num=s=>{s=String(s||'').trim();if(!s)return null;const neg=/^\(.*\)$/.test(s)||/^-/.test(s)||/-$/.test(s);const v=parseFloat(s.replace(/[^0-9.]/g,''));return isNaN(v)?null:(neg?-v:v)};
+function merchant(d){return String(d).toUpperCase().replace(/\b(POS|DEBIT|CREDIT|PURCHASE|RECURRING|ACH|CHECKCARD|VISA|MASTERCARD|PAYMENT|WEB|ONLINE|PREAUTHORIZED|AUTOPAY|DES:?|ID:?|INDN:?|CO ID:?|PPD|WWW|HTTPS?|COM|NET|HELPPAY|G CO|BILL)\b/g,' ').replace(/\d{2}\/\d{2}(\/\d{2,4})?/g,' ').replace(/[#*]?\d{3,}/g,' ').replace(/\b(CA|NY|TX|NC|WA|FL|GA|VA|IL|NJ|MA|CO|AZ|OR)\b\s*$/,' ').replace(/[^A-Z0-9&+' ]+/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,3).join(' ')}
+function detect(rows){
+  const hi=rows.findIndex(r=>r.some(c=>/date/i.test(c))&&r.some(c=>/amount|debit|withdraw|charge/i.test(c)));
+  if(hi<0)throw new Error('Could not find Date and Amount columns. Export transactions as CSV with a header row.');
+  const h=rows[hi].map(c=>c.trim().toLowerCase());
+  const ci=(re,not)=>h.findIndex(c=>re.test(c)&&!(not&&not.test(c)));
+  const cD=ci(/trans.*date|posted|^date|date/),cDesc=ci(/desc|merchant|payee|name|details|memo/),cAmt=ci(/^amount|amount/),cDeb=ci(/debit|withdraw|charge/,/credit card/);
+  if(cD<0||cDesc<0||(cAmt<0&&cDeb<0))throw new Error('Could not find Date, Description and Amount columns.');
+  const tx=[];
+  for(const r of rows.slice(hi+1)){const d=toDate(r[cD]||'');let a=cDeb>=0&&r[cDeb]?.trim()?Math.abs(num(r[cDeb])):cAmt>=0?num(r[cAmt]):null;if(!d||a==null||!r[cDesc])continue;tx.push({d,desc:r[cDesc],a})}
+  if(cDeb<0||!tx.some(t=>t.a!==Math.abs(t.a))){const neg=tx.filter(t=>t.a<0).length,pos=tx.length-neg;const chargeSign=neg>pos?-1:1;tx.forEach(t=>t.charge=Math.sign(t.a)===chargeSign);tx.forEach(t=>t.a=Math.abs(t.a))}else tx.forEach(t=>t.charge=true);
+  const g=new Map();for(const t of tx){if(!t.charge||!t.a)continue;const k=merchant(t.desc);if(!k||k.length<3)continue;(g.get(k)||g.set(k,[]).get(k)).push(t)}
+  const out=[];
+  for(const [k,list] of g){if(list.length<2)continue;list.sort((a,b)=>a.d.localeCompare(b.d));
+    const iv=list.slice(1).map((t,i)=>Math.round((parseD(t.d)-parseD(list[i].d))/864e5)).filter(x=>x>0);if(!iv.length)continue;
+    const med=[...iv].sort((a,b)=>a-b)[Math.floor(iv.length/2)];
+    const cad=med>=6&&med<=8?'weekly':med>=26&&med<=35?'monthly':med>=84&&med<=97?'quarterly':med>=350&&med<=380?'yearly':null;if(!cad)continue;
+    const lo={weekly:6,monthly:26,quarterly:84,yearly:350}[cad],hi2={weekly:8,monthly:35,quarterly:97,yearly:380}[cad];
+    if(iv.filter(x=>x>=lo&&x<=hi2).length/iv.length<.6)continue;
+    const amts=list.map(t=>t.a),mn=Math.min(...amts),mxA=Math.max(...amts);if(mxA>mn*1.35&&mxA-mn>3)continue;
+    const last=list[list.length-1];
+    out.push({name:k.replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase()),amount:last.a,cadence:cad,count:list.length,first:list[0].d,last:last.d,priceUp:last.a>list[0].a*1.02,next:rollNext(addCad(last.d,cad),cad)})}
+  return out.sort((a,b)=>b.amount*MULT[b.cadence]-a.amount*MULT[a.cadence])}
+const CATMAP=[[/netflix|hulu|youtube|disney|peacock|paramount|\bmax\b|sling|fubo|philo|apple tv|prime video|spotify|pandora|sirius|tidal|audible/i,'Streaming & TV'],[/experian|equifax|transunion|credit ?karma|lifelock|aura|identity/i,'Credit & finance'],[/microsoft|adobe|dropbox|icloud|google one|openai|chatgpt|anthropic|claude|github|norton|mcafee/i,'Software & cloud'],[/verizon|at ?&? ?t|t-mobile|xfinity|comcast|spectrum|frontier|mint mobile/i,'Phone & internet'],[/planet fitness|peloton|gym|fitness|ymca|strava/i,'Health & fitness'],[/new york times|nytimes|wsj|washington post|news|substack|patreon/i,'News & media'],[/playstation|xbox|nintendo|steam|meta|oculus/i,'Gaming & VR'],[/costco|sam'?s club|amazon prime|walmart\+|aaa|boatus/i,'Memberships'],[/doordash|uber one|instacart|grubhub|hellofresh|beanbox|bean box/i,'Food & delivery']];
+const guessCat=n=>(CATMAP.find(([r])=>r.test(n))||[0,'Other'])[1];
+let cands=[];
+function renderCands(){
+  $('#cands').innerHTML=cands.length?`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>${cands.length} repeating charges found</b><button class="pri" id="addAll">Add all new</button></div>
+  <table class="stack"><thead><tr><th>Merchant</th><th class="n">Charge</th><th>Repeats</th><th>Last</th><th></th></tr></thead><tbody>${cands.map((c,i)=>{const m=findMatch(c.name,c.amount);return `<tr><td><b>${esc(c.name)}</b>${m?`<div class="sub">Matches ${esc(m.name)}</div>`:'<div class="sub f-sl">Not in your Gmail list</div>'}</td><td class="n">${money(c.amount)}</td><td>${esc(c.cadence)}, ${c.count}×</td><td>${fmtD(c.last)}</td><td>${c.added?'<span class="small">Added</span>':`<button class="rowbtn" data-add="${i}">${m?'Update':'Add'}</button>`}</td></tr>`}).join('')}</tbody></table>`:'';
+}
+function addCand(i){const c=cands[i];if(!c||c.added)return;let s=findMatch(c.name,c.amount);
+  if(s){if(!s.source.includes('statement'))s.source.push('statement');if(!s.locked){s.amount=c.amount;s.cadence=c.cadence;if(!s.next||daysTo(s.next)<0)s.next=c.next}if(c.priceUp)s.priceUp=true}
+  else state.subs.push({id:uid(),name:c.name,category:guessCat(c.name),via:'Direct',amount:c.amount,cadence:c.cadence,next:c.next,status:'Review',source:['statement'],priceUp:c.priceUp,lastCharge:c.last,history:[{d:c.last,e:'charged',a:c.amount,id:null}],note:`Seen ${c.count} times on statement since ${fmtD(c.first)}`});
+  c.added=true}
+async function handleFile(f){if(!f)return;$('#stmtMsg').textContent='';
+  if(!/\.csv$/i.test(f.name)&&f.type!=='text/csv'){msg('Please choose a CSV file. Most banks offer CSV under Download transactions.',true,'#stmtMsg');return}
+  if(f.size>8e6){msg('That file is over 8 MB. Export a shorter date range.',true,'#stmtMsg');return}
+  try{const t=await f.text();cands=detect(parseCSV(t));renderCands();msg(cands.length?`Read ${f.name} in your browser. Nothing was uploaded.`:'No repeating charges found in that file. Try a longer date range (3 months or more).',!cands.length,'#stmtMsg')}
+  catch(e){cands=[];renderCands();msg(e.message,true,'#stmtMsg')}
+  $('#file').value=''}
+
+/* ---------- edit dialog ---------- */
+let editing=null;
+const F=n=>$('#frm').elements[n];
+F('category').innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join('');
+function openEdit(id){editing=id?state.subs.find(s=>s.id===id):null;const s=editing||{name:'',amount:'',cadence:'monthly',next:'',category:'Other',via:'Direct',status:'Review',note:''};
+  $('#dlgTitle').textContent=editing?'Edit subscription':'Add a subscription';
+  for(const k of ['name','amount','cadence','next','category','via','status','futurePrice','futureDate','note'])F(k).value=s[k]??'';
+  $('#delBtn').hidden=!editing;
+  $('#hist').innerHTML=editing&&editing.history?.length?'<b>History</b><br>'+editing.history.slice().reverse().map(h=>`${fmtD(h.d)} · ${esc(String(h.e).replace('_',' '))}${h.a?' · '+money(h.a):''}`).join('<br>'):'';
+  $('#dlg').showModal()}
+$('#frm').addEventListener('submit',e=>{e.preventDefault();const v=k=>F(k).value.trim();
+  const s=editing||{id:uid(),source:['manual'],history:[]};
+  Object.assign(s,{name:v('name')||'Untitled',amount:v('amount')===''?null:Number(v('amount')),cadence:v('cadence'),next:v('next')||null,category:v('category'),via:v('via')||'Direct',status:v('status'),futurePrice:v('futurePrice')===''?null:Number(v('futurePrice')),futureDate:v('futureDate')||null,note:v('note'),locked:true});
+  if(editing){s.failed=s.status==='Ended'?false:s.failed}else state.subs.push(s);
+  $('#dlg').close();save()});
+$('#cancelDlg').addEventListener('click',()=>$('#dlg').close());
+$('#delBtn').addEventListener('click',()=>{if(!editing)return;if($('#delBtn').dataset.sure!=='1'){$('#delBtn').dataset.sure='1';$('#delBtn').textContent='Tap again to delete';return}
+  state.subs=state.subs.filter(s=>s!==editing);$('#delBtn').dataset.sure='';$('#delBtn').textContent='Delete';$('#dlg').close();save()});
+$('#dlg').addEventListener('close',()=>{$('#delBtn').dataset.sure='';$('#delBtn').textContent='Delete'});
+
+/* ---------- events ---------- */
+$('#scanBtn').addEventListener('click',scan);
+$('#stopBtn').addEventListener('click',()=>{stopFlag=true;$('#progTxt').textContent='Stopping after this step…'});
+$('#addBtn').addEventListener('click',()=>openEdit(null));
+$('#copyBtn').addEventListener('click',async()=>{const rows=[['Name','Category','Billed through','Amount','Cadence','Per year','Next renewal','Status','Flags']].concat(state.subs.map(s=>[s.name,s.category,s.via,s.amount??'',s.cadence,annual(s).toFixed(2),s.next||'',s.status,flags(s).map(f=>f[0]).join('; ')]));
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  try{await navigator.clipboard.writeText(csv);msg('Copied. Paste into a spreadsheet.')}catch{msg('Copy was blocked by the browser.',true)}});
+['#q','#fStatus','#fFlag','#sort'].forEach(s=>$(s).addEventListener('input',render));
+document.addEventListener('click',e=>{const t=e.target.closest('[data-ed],[data-id],[data-add],#addAll');if(!t)return;
+  if(t.dataset.ed)openEdit(t.dataset.ed);else if(t.dataset.id)openEdit(t.dataset.id);
+  else if(t.dataset.add!=null){addCand(Number(t.dataset.add));renderCands();save()}
+  else if(t.id==='addAll'){cands.forEach((c,i)=>{if(!findMatch(c.name,c.amount))addCand(i)});renderCands();save()}});
+document.addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.st;if(!id)return;const s=state.subs.find(x=>x.id===id);if(s){s.status=e.target.value;s.locked=true;if(s.status==='Ended')s.failed=false;save()}});
+$('#file').addEventListener('change',e=>handleFile(e.target.files[0]));
+const dz=$('#drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));
+dz.addEventListener('drop',e=>handleFile(e.dataTransfer.files[0]));
+
+render();
+
+/* ---------- desktop app ---------- */
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#e3120b';g.fillRect(0,0,256,256);
+  g.fillStyle='#ffffff';g.beginPath();g.moveTo(64,40);g.lineTo(192,40);g.lineTo(192,212);g.lineTo(176,200);g.lineTo(160,212);g.lineTo(144,200);g.lineTo(128,212);g.lineTo(112,200);g.lineTo(96,212);g.lineTo(80,200);g.lineTo(64,212);g.closePath();g.fill();
+  g.fillStyle='#121212';g.font='bold 76px Georgia, serif';g.textAlign='center';g.textBaseline='middle';g.fillText('$',128,96);
+  g.fillStyle='#2e6f8e';[140,162].forEach(y=>g.fillRect(88,y,80,9));
+  return c.toDataURL('image/png')}
+function setupDesktop(d){desk=d;if(!d)return;
+  if(d.app&&d.app.dock){d.app.dock.setIcon(drawIcon()).catch(()=>{});return}
+  const b=$('#installBtn');
+  const offer=st=>{if(st==='opened'||st==='cancelled')return;const open=st==='installed'&&d.install.open;
+    if(open||st==='available'){b.hidden=false;b.textContent=open?'Open app':'Install as app';b.onclick=()=>d.install[open?'open':'request']().then(offer,()=>{})}else b.hidden=true};
+  d.install&&d.install.state().then(offer,()=>{})}
+function badge(){if(!desk||!desk.app||!desk.app.dock)return;const n=state.subs.filter(s=>s.status!=='Ended'&&flags(s).some(x=>x[1]==='f-red'||x[1]==='f-amb')).length;desk.app.dock.setBadge(n?String(n):'').catch(()=>{})}
+
+/* ---------- boot capabilities ---------- */
+(async()=>{
+  const C=window.claude;
+  if(!C||!C.use){$('#storeNote').textContent='Open this app on claude.ai to scan Gmail and save your list. Statement reading works anywhere.';return}
+  C.use('desktop').then(setupDesktop).catch(()=>{});
+  const [m,s,d,u]=await Promise.all(['mcp','sample','db','user'].map(n=>C.use(n).catch(()=>null)));
+  mcp=m;sample=s;db=d;
+  if(!mcp)$('#scanBtn').title='Gmail is not available in this view';
+  const id=u?await u.id().catch(()=>null):null;
+  if(db&&id){docRef=db.doc(`data/users/${id}/state`);
+    const timer=setTimeout(()=>{$('#storeNote').textContent='Your saved list could not be reached yet. Changes will save once it connects.'},10000);
+    try{const snap=await docRef.get();clearTimeout(timer);
+      if(snap.exists){const v=snap.data()||{};state={subs:Array.isArray(v.subs)?v.subs.map(x=>({...x,history:[...(x.history||[])],source:[...(x.source||[])]})):[],processed:Array.isArray(v.processed)?[...v.processed]:[],lastScan:v.lastScan||null,months:v.months||13};$('#months').value=String(state.months)}
+      $('#storeNote').textContent='Your list is saved privately to your account and loads on any device.';render()}
+    catch(e){clearTimeout(timer);docRef=null;$('#storeNote').textContent='Saving is not available right now ('+(e.code||'error')+'). This session\'s changes will be lost when you close the page.'}}
+  else $('#storeNote').textContent='Saving is not available in this view. This session\'s changes will be lost when you close the page.';
+})();
+}
+</script>
+</body>
+</html>
